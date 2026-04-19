@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>業務時間計測</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  background: #f4f4f4; color: #111;
+  min-height: 100vh; padding: 28px 16px;
+}
+.container { max-width: 660px; margin: 0 auto; }
+h1 { font-size: 17px; font-weight: 600; margin-bottom: 16px; }
+
+/* Mode tabs */
+.mode-row { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.mode-label { font-size: 11px; font-weight: 700; color: #999; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.mode-tabs { display: flex; gap: 4px; }
+.mode-tab {
+  padding: 6px 18px; border-radius: 4px; font-size: 13px; font-weight: 500;
+  cursor: pointer; border: 1px solid #ddd; background: #fff; color: #888;
+  transition: all 0.12s; user-select: none;
+}
+.mode-tab:hover:not(.active):not(.disabled) { background: #f5f5f5; color: #555; }
+.mode-tab.active { background: #111; color: #fff; border-color: #111; }
+.mode-tab.disabled { opacity: 0.35; cursor: not-allowed; }
+.mode-desc {
+  font-size: 10px; padding: 3px 8px; border-radius: 3px; font-weight: 600; letter-spacing: 0.04em;
+}
+.desc-shimojuku { background: #e8f4e8; color: #2a7a38; }
+.desc-kushi     { background: #f0e8ff; color: #6a3ab8; }
+
+/* Card */
+.card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 24px; margin-bottom: 14px; }
+.timer-center { text-align: center; }
+
+/* Badge */
+.badge {
+  display: inline-block; padding: 3px 12px; border-radius: 20px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.06em; margin-bottom: 14px;
+}
+.badge-idle        { background:#f0f0f0; color:#666; }
+.badge-running     { background:#e6f4ea; color:#2a7a38; }
+.badge-break       { background:#fff8e1; color:#9a6f00; }
+.badge-manual      { background:#e8f0fe; color:#2a5cb8; }
+.badge-reading     { background:#fde8ff; color:#8b2ab8; }
+.badge-study       { background:#e8f4ff; color:#1a6ea8; }
+.badge-writing     { background:#e8fff4; color:#1a8a5a; }
+.badge-kushi-pause { background:#e8f0fe; color:#2a5cb8; }
+
+.timer-num {
+  font-size: 52px; font-weight: 200; letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums; margin-bottom: 6px;
+}
+.timer-note { font-size: 12px; color: #999; margin-bottom: 20px; }
+.btn-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+button {
+  padding: 10px 20px; border-radius: 4px; font-size: 13px; font-weight: 500;
+  cursor: pointer; border: 1px solid #ccc; background: #fff; color: #111;
+  transition: all 0.12s;
+}
+button:hover:not(:disabled) { background: #f5f5f5; }
+button:disabled { opacity: 0.32; cursor: not-allowed; }
+.btn-black { background: #111; color: #fff; border-color: #111; }
+.btn-black:hover:not(:disabled) { background: #333; }
+.btn-red   { background: #b83030; color: #fff; border-color: #b83030; }
+.btn-red:hover:not(:disabled)   { background: #d84040; }
+.btn-blue  { background: #2a5cb8; color: #fff; border-color: #2a5cb8; }
+.btn-blue:hover:not(:disabled)  { background: #3a6ecc; }
+.btn-reading { background:#fde8ff; color:#8b2ab8; border-color:#d8a8f0; }
+.btn-reading:hover:not(:disabled) { background:#f8d8ff; }
+.btn-reading.active-act { background:#8b2ab8; color:#fff; border-color:#8b2ab8; }
+.btn-study   { background:#e8f4ff; color:#1a6ea8; border-color:#a8d4f0; }
+.btn-study:hover:not(:disabled)   { background:#d8ecff; }
+.btn-study.active-act   { background:#1a6ea8; color:#fff; border-color:#1a6ea8; }
+.btn-writing { background:#e8fff4; color:#1a8a5a; border-color:#a8f0d4; }
+.btn-writing:hover:not(:disabled) { background:#d8fff0; }
+.btn-writing.active-act { background:#1a8a5a; color:#fff; border-color:#1a8a5a; }
+
+.section-label {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+  color: #999; text-transform: uppercase; margin-bottom: 12px;
+}
+.latest-grid { display: flex; flex-wrap: wrap; gap: 12px 22px; }
+.latest-item label { display: block; font-size: 10px; color: #999; margin-bottom: 3px; }
+.latest-item span  { font-size: 14px; font-weight: 500; }
+.empty { color: #bbb; font-size: 13px; }
+
+.log-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; padding: 5px 6px; font-size: 10px; font-weight: 700;
+     letter-spacing: 0.05em; color: #999; border-bottom: 1px solid #e8e8e8; white-space: nowrap; }
+td { padding: 6px 6px; border-bottom: 1px solid #f2f2f2; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+.td-empty { text-align: center; color: #bbb; padding: 14px; }
+
+.info-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.info-chip {
+  font-size: 11px; padding: 4px 10px; border-radius: 4px;
+  background: #f8f8f8; border: 1px solid #e8e8e8; color: #555;
+}
+.info-chip.active { background: #fff8e1; border-color: #e8d080; color: #9a6f00; font-weight: 600; }
+.info-chip.off { opacity: 0.3; }
+
+.overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.38); z-index: 200;
+  align-items: center; justify-content: center;
+}
+.overlay.open { display: flex; }
+.modal {
+  background: #fff; border-radius: 8px; padding: 32px 28px; width: 300px; text-align: center;
+}
+.modal h2 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.modal p  { font-size: 12px; color: #888; margin-bottom: 18px; line-height: 1.6; }
+.modal input {
+  width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;
+  text-align: center; font-size: 22px; letter-spacing: 0.35em; outline: none; margin-bottom: 8px;
+}
+.modal input:focus { border-color: #111; }
+.pw-err { color: #b03020; font-size: 12px; margin-bottom: 12px; min-height: 16px; }
+.modal-btns { display: flex; gap: 8px; }
+.modal-btns button { flex: 1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>業務時間計測</h1>
+
+  <div class="mode-row">
+    <span class="mode-label">モード</span>
+    <div class="mode-tabs">
+      <div class="mode-tab" id="tab-kushi"     onclick="setMode('kushi')">くし</div>
+      <div class="mode-tab" id="tab-shimojuku" onclick="setMode('shimojuku')">下住工業</div>
+    </div>
+    <span class="mode-desc desc-kushi" id="mode-desc">活動別計測モード</span>
+  </div>
+
+  <!-- Timer card -->
+  <div class="card timer-center">
+    <div class="badge badge-idle" id="badge">待機中</div>
+    <div class="timer-num" id="display">00:00:00</div>
+    <div class="timer-note">現在時刻（JST）：<span id="now">--:--:--</span></div>
+
+    <div class="btn-row" id="btns-kushi">
+      <button class="btn-reading" id="k-reading" onclick="kActivity('読書')">読書</button>
+      <button class="btn-study"   id="k-study"   onclick="kActivity('勉強')">勉強</button>
+      <button class="btn-writing" id="k-writing" onclick="kActivity('執筆')">執筆</button>
+      <button                     id="k-pause"   onclick="kPause()" disabled>一時停止</button>
+      <button class="btn-red"     id="k-stop"    onclick="kStop()"  disabled>終了</button>
+    </div>
+
+    <div class="btn-row" id="btns-shimojuku" style="display:none">
+      <button class="btn-black" id="s-start" onclick="sStart()">開始</button>
+      <button                   id="s-pause" onclick="sPause()" disabled>一時停止</button>
+      <button class="btn-red"   id="s-stop"  onclick="sStop()"  disabled>終了</button>
+    </div>
+  </div>
+
+  <!-- Latest -->
+  <div class="card">
+    <div class="section-label">最新の計測結果</div>
+    <div id="latest"><span class="empty">まだ記録がありません</span></div>
+  </div>
+
+  <!-- Log -->
+  <div class="card">
+    <div class="log-head">
+      <div class="section-label" style="margin:0">計測ログ（最大10件）</div>
+      <button onclick="exportCSV()">出力</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead id="log-thead"></thead>
+        <tbody id="log-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Break schedule (下住工業のみ) -->
+  <div class="card" id="card-schedule" style="display:none">
+    <div class="section-label">自動休憩スケジュール（JST）</div>
+    <div class="info-grid">
+      <div class="info-chip" id="chip-am">午前休憩　10:00 〜 10:10</div>
+      <div class="info-chip" id="chip-lunch">昼休憩　12:00 〜 13:00</div>
+      <div class="info-chip" id="chip-pm">午後休憩　15:00 〜 15:15</div>
+      <div class="info-chip" id="chip-hours">業務時間　08:30 〜 22:00</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>パスワード確認</h2>
+    <p>業務時間外（08:30〜22:00 以外）です。<br>パスワードを入力してください。</p>
+    <input type="password" id="pw" maxlength="4" placeholder="●●●●"
+           oninput="document.getElementById('pw-err').textContent=''"
+           onkeydown="if(event.key==='Enter')checkPw()">
+    <div class="pw-err" id="pw-err"></div>
+    <div class="modal-btns">
+      <button onclick="closeModal()">キャンセル</button>
+      <button class="btn-black" onclick="checkPw()">確認</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// SHARED
+// ═══════════════════════════════════════
+let mode    = localStorage.getItem('wmode') || 'kushi';
+let running = false;
+let pwCallback = null;
+
+// ログはモード別に独立して管理
+let logsKushi     = JSON.parse(localStorage.getItem('wlogs_kushi')     || '[]');
+let logsShimojuku = JSON.parse(localStorage.getItem('wlogs_shimojuku') || '[]');
+
+function currentLogs(){ return mode==='kushi' ? logsKushi : logsShimojuku; }
+
+// JST helpers
+function jst()  { return new Date(Date.now() + 9*3600*1000); }
+function hm(d)  { return d.getUTCHours()*60 + d.getUTCMinutes(); }
+function hms(d) { return [d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()].map(n=>String(n).padStart(2,'0')).join(':'); }
+function hmStr(d)   { return hms(d).slice(0,5); }
+function dateStr(d) { return `${d.getUTCFullYear()}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${String(d.getUTCDate()).padStart(2,'0')}`; }
+function fmt(sec){
+  sec=Math.max(0,Math.floor(sec));
+  return [Math.floor(sec/3600),Math.floor(sec%3600/60),sec%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+function setBadge(cls,txt){ const b=document.getElementById('badge'); b.className='badge badge-'+cls; b.textContent=txt; }
+
+// ═══════════════════════════════════════
+// MODE
+// ═══════════════════════════════════════
+function setMode(m){
+  if(running){ alert('計測中はモードを変更できません。'); return; }
+  mode=m; localStorage.setItem('wmode',m);
+  updateModeUI();
+  renderLog();
+  const logs=currentLogs();
+  if(logs.length) renderLatest(logs[0]);
+  else document.getElementById('latest').innerHTML='<span class="empty">まだ記録がありません</span>';
+}
+
+function updateModeUI(){
+  const isK = mode==='kushi';
+  document.getElementById('tab-kushi').className    ='mode-tab'+(isK?' active':'');
+  document.getElementById('tab-shimojuku').className='mode-tab'+(!isK?' active':'');
+  const d=document.getElementById('mode-desc');
+  if(isK){ d.className='mode-desc desc-kushi';     d.textContent='活動別計測モード'; }
+  else   { d.className='mode-desc desc-shimojuku'; d.textContent='業務時間・休憩管理あり'; }
+  document.getElementById('btns-kushi').style.display     = isK?'':'none';
+  document.getElementById('btns-shimojuku').style.display = isK?'none':'';
+  document.getElementById('card-schedule').style.display  = isK?'none':'';
+}
+
+function lockModeTabs(lock){
+  document.querySelectorAll('.mode-tab').forEach(t=>lock?t.classList.add('disabled'):t.classList.remove('disabled'));
+}
+
+// ═══════════════════════════════════════
+// TICK
+// ═══════════════════════════════════════
+setInterval(tick, 1000);
+function tick(){
+  const now=jst();
+  document.getElementById('now').textContent=hms(now);
+  if(mode==='shimojuku') sUpdateChips(now);
+  if(!running) return;
+  if(mode==='shimojuku') sTick(now);
+  else kTick();
+}
+
+// ═══════════════════════════════════════
+// くし MODE
+// ═══════════════════════════════════════
+let k_activity     = null;
+let k_actStartMs   = null;
+let k_times        = {読書:0, 勉強:0, 執筆:0};
+let k_paused       = false;
+let k_pauseStartMs = null;
+let k_pauseAccumMs = 0;
+let k_sessionStartMs  = null;
+let k_sessionStartStr = null;
+let k_lastActivity    = null;
+
+function kUpdateButtons(){
+  const noSession = !running;
+  const isPaused  = running && k_paused;
+  const isActive  = running && !k_paused;
+
+  [{id:'k-reading',act:'読書'},{id:'k-study',act:'勉強'},{id:'k-writing',act:'執筆'}].forEach(({id,act})=>{
+    const btn=document.getElementById(id);
+    btn.disabled = isPaused;
+    if(isActive && k_activity===act) btn.classList.add('active-act');
+    else btn.classList.remove('active-act');
+  });
+
+  const kp=document.getElementById('k-pause');
+  const ks=document.getElementById('k-stop');
+  if(noSession){
+    kp.disabled=true; kp.textContent='一時停止'; kp.className='';
+    ks.disabled=true;
+  } else if(isPaused){
+    kp.disabled=false; kp.textContent='再開'; kp.className='btn-blue';
+    ks.disabled=false;
+  } else {
+    kp.disabled=(k_activity===null);
+    kp.textContent='一時停止'; kp.className='';
+    ks.disabled=(k_activity===null);
+  }
+}
+
+function kTick(){
+  if(!running||k_paused||k_activity===null) return;
+  const elapsed=Object.values(k_times).reduce((a,b)=>a+b,0)+(Date.now()-k_actStartMs);
+  document.getElementById('display').textContent=fmt(elapsed/1000);
+}
+
+function kActivity(act){
+  if(k_paused) return;
+  const now=Date.now();
+  if(!running){
+    running=true;
+    k_times={読書:0,勉強:0,執筆:0}; k_pauseAccumMs=0; k_paused=false; k_pauseStartMs=null;
+    k_sessionStartMs=now;
+    const d=jst(); k_sessionStartStr={date:dateStr(d),hm:hmStr(d)};
+    lockModeTabs(true);
+  } else if(k_activity!==null){
+    k_times[k_activity]+=now-k_actStartMs;
+  }
+  k_activity=act; k_actStartMs=now; k_lastActivity=act;
+  const bc=act==='読書'?'reading':act==='勉強'?'study':'writing';
+  setBadge(bc, act+'中');
+  kUpdateButtons();
+}
+
+function kPause(){
+  if(!running) return;
+  const now=Date.now();
+  if(!k_paused){
+    if(k_activity!==null){ k_times[k_activity]+=now-k_actStartMs; k_actStartMs=null; }
+    k_paused=true; k_pauseStartMs=now;
+    setBadge('kushi-pause','一時停止中'); kUpdateButtons();
+  } else {
+    k_pauseAccumMs+=now-k_pauseStartMs; k_pauseStartMs=null; k_paused=false;
+    if(k_lastActivity){
+      k_activity=k_lastActivity; k_actStartMs=now;
+      const bc=k_activity==='読書'?'reading':k_activity==='勉強'?'study':'writing';
+      setBadge(bc, k_activity+'中');
+    }
+    kUpdateButtons();
+  }
+}
+
+function kStop(){
+  if(!running) return;
+  const now=Date.now();
+  if(k_activity!==null && !k_paused) k_times[k_activity]+=now-k_actStartMs;
+  if(k_paused && k_pauseStartMs)     k_pauseAccumMs+=now-k_pauseStartMs;
+  running=false;
+  const d=jst();
+  const workSec=Math.max(0,Math.floor(Object.values(k_times).reduce((a,b)=>a+b,0)/1000));
+  const entry={
+    date:k_sessionStartStr.date, start:k_sessionStartStr.hm, end:hmStr(d),
+    activities:{読書:Math.floor(k_times['読書']/1000),勉強:Math.floor(k_times['勉強']/1000),執筆:Math.floor(k_times['執筆']/1000)},
+    pauseMin:Math.round(k_pauseAccumMs/60000), workSec
+  };
+  k_activity=null; k_actStartMs=null; k_times={読書:0,勉強:0,執筆:0};
+  k_paused=false; k_pauseStartMs=null; k_pauseAccumMs=0;
+  k_sessionStartMs=null; k_lastActivity=null;
+  saveLog('kushi', entry);
+  document.getElementById('display').textContent=fmt(workSec);
+  setBadge('idle','待機中'); kUpdateButtons(); lockModeTabs(false);
+}
+
+// ═══════════════════════════════════════
+// 下住工業 MODE
+// ═══════════════════════════════════════
+let s_pausedBreak=false, s_pausedManual=false;
+let s_sessionStartMs=null, s_breakStartMs=null, s_breakAccumMs=0;
+let s_manualStartMs=null, s_manualAccumMs=0, s_sessionStartStr=null;
+
+function sAllowed(d){ const m=hm(d); return m>=8*60+30&&m<22*60; }
+function sIsBreak(d){
+  const m=hm(d);
+  return (m>=10*60&&m<10*60+10)||(m>=12*60&&m<13*60)||(m>=15*60&&m<15*60+15);
+}
+
+function sUpdateButtons(){
+  const bs=document.getElementById('s-start'), bp=document.getElementById('s-pause'), bst=document.getElementById('s-stop');
+  if(!running){
+    bs.disabled=false; bp.disabled=true; bp.textContent='一時停止'; bp.className=''; bst.disabled=true;
+  } else if(s_pausedManual){
+    bs.disabled=true; bp.disabled=false; bp.textContent='再開'; bp.className='btn-blue'; bst.disabled=false;
+  } else if(s_pausedBreak){
+    bs.disabled=true; bp.disabled=true; bp.textContent='一時停止'; bp.className=''; bst.disabled=false;
+  } else {
+    bs.disabled=true; bp.disabled=false; bp.textContent='一時停止'; bp.className=''; bst.disabled=false;
+  }
+}
+
+function sUpdateChips(now){
+  const m=hm(now);
+  document.getElementById('chip-am').className   ='info-chip'+(m>=600&&m<610?' active':'');
+  document.getElementById('chip-lunch').className='info-chip'+(m>=720&&m<780?' active':'');
+  document.getElementById('chip-pm').className   ='info-chip'+(m>=900&&m<915?' active':'');
+  document.getElementById('chip-hours').className='info-chip'+(sAllowed(now)?'':' active');
+}
+
+function sTick(now){
+  if(!sAllowed(now)){ sForceStop(); return; }
+  if(!s_pausedManual){
+    const inB=sIsBreak(now);
+    if(inB&&!s_pausedBreak){
+      s_pausedBreak=true; s_breakStartMs=Date.now();
+      setBadge('break','休憩中（自動一時停止）'); sUpdateButtons();
+    } else if(!inB&&s_pausedBreak){
+      s_pausedBreak=false; s_breakAccumMs+=Date.now()-s_breakStartMs; s_breakStartMs=null;
+      setBadge('running','計測中'); sUpdateButtons();
+    }
+  }
+  if(!s_pausedManual&&!s_pausedBreak){
+    const tot=Date.now()-s_sessionStartMs;
+    document.getElementById('display').textContent=fmt((tot-s_breakAccumMs-s_manualAccumMs)/1000);
+  }
+}
+
+function sStart(){ if(!sAllowed(jst())){ pwCallback=sDoStart; openModal(); } else sDoStart(); }
+function sDoStart(){
+  const d=jst(); running=true;
+  s_pausedBreak=sIsBreak(d); s_pausedManual=false;
+  s_sessionStartMs=Date.now(); s_sessionStartStr={date:dateStr(d),hm:hmStr(d)};
+  s_breakAccumMs=0; s_manualAccumMs=0;
+  s_breakStartMs=s_pausedBreak?Date.now():null; s_manualStartMs=null;
+  setBadge(s_pausedBreak?'break':'running',s_pausedBreak?'休憩中（自動一時停止）':'計測中');
+  sUpdateButtons(); lockModeTabs(true);
+}
+function sPause(){
+  if(!running) return;
+  if(!s_pausedManual){
+    s_pausedManual=true; s_manualStartMs=Date.now();
+    setBadge('manual','一時停止中'); sUpdateButtons();
+  } else {
+    s_manualAccumMs+=Date.now()-s_manualStartMs; s_manualStartMs=null; s_pausedManual=false;
+    const inB=sIsBreak(jst());
+    if(inB){ s_pausedBreak=true; s_breakStartMs=Date.now(); setBadge('break','休憩中（自動一時停止）'); }
+    else   { s_pausedBreak=false; s_breakStartMs=null; setBadge('running','計測中'); }
+    sUpdateButtons();
+  }
+}
+function sStop(){ if(running) sFinish(jst()); }
+function sForceStop(){ sFinish(jst()); setTimeout(()=>alert('業務時間（22:00）を過ぎたため自動終了しました。'),80); }
+function sFinish(d){
+  running=false;
+  const endMs=Date.now();
+  if(s_pausedBreak&&s_breakStartMs)   s_breakAccumMs +=endMs-s_breakStartMs;
+  if(s_pausedManual&&s_manualStartMs) s_manualAccumMs+=endMs-s_manualStartMs;
+  s_pausedBreak=false; s_breakStartMs=null; s_pausedManual=false; s_manualStartMs=null;
+  const netSec=Math.max(0,Math.floor((endMs-s_sessionStartMs-s_breakAccumMs-s_manualAccumMs)/1000));
+  const entry={
+    date:s_sessionStartStr.date, start:s_sessionStartStr.hm, end:hmStr(d),
+    breakMin:Math.round(s_breakAccumMs/60000), pauseMin:Math.round(s_manualAccumMs/60000), workSec:netSec
+  };
+  saveLog('shimojuku', entry);
+  document.getElementById('display').textContent=fmt(netSec);
+  setBadge('idle','待機中'); sUpdateButtons(); lockModeTabs(false);
+}
+
+// ═══════════════════════════════════════
+// SAVE & RENDER
+// ═══════════════════════════════════════
+function saveLog(m, entry){
+  if(m==='kushi'){
+    logsKushi.unshift(entry); if(logsKushi.length>10) logsKushi=logsKushi.slice(0,10);
+    localStorage.setItem('wlogs_kushi', JSON.stringify(logsKushi));
+  } else {
+    logsShimojuku.unshift(entry); if(logsShimojuku.length>10) logsShimojuku=logsShimojuku.slice(0,10);
+    localStorage.setItem('wlogs_shimojuku', JSON.stringify(logsShimojuku));
+  }
+  renderLatest(entry); renderLog();
+}
+
+function renderLatest(e){
+  const isK = !('breakMin' in e) || ('activities' in e);
+  if(isK){
+    const a=e.activities||{読書:0,勉強:0,執筆:0};
+    document.getElementById('latest').innerHTML=`
+      <div class="latest-grid">
+        <div class="latest-item"><label>日付</label><span>${e.date}</span></div>
+        <div class="latest-item"><label>開始</label><span>${e.start}</span></div>
+        <div class="latest-item"><label>終了</label><span>${e.end}</span></div>
+        <div class="latest-item"><label>読書</label><span>${fmt(a.読書)}</span></div>
+        <div class="latest-item"><label>勉強</label><span>${fmt(a.勉強)}</span></div>
+        <div class="latest-item"><label>執筆</label><span>${fmt(a.執筆)}</span></div>
+        <div class="latest-item"><label>一時停止</label><span>${e.pauseMin} 分</span></div>
+        <div class="latest-item"><label>合計</label><span>${fmt(e.workSec)}</span></div>
+      </div>`;
+  } else {
+    document.getElementById('latest').innerHTML=`
+      <div class="latest-grid">
+        <div class="latest-item"><label>日付</label><span>${e.date}</span></div>
+        <div class="latest-item"><label>開始</label><span>${e.start}</span></div>
+        <div class="latest-item"><label>終了</label><span>${e.end}</span></div>
+        <div class="latest-item"><label>休憩</label><span>${e.breakMin} 分</span></div>
+        <div class="latest-item"><label>一時停止</label><span>${e.pauseMin} 分</span></div>
+        <div class="latest-item"><label>実労働時間</label><span>${fmt(e.workSec)}</span></div>
+      </div>`;
+  }
+}
+
+function renderLog(){
+  const logs=currentLogs();
+  const thead=document.getElementById('log-thead');
+  const tbody=document.getElementById('log-body');
+
+  if(mode==='kushi'){
+    thead.innerHTML='<tr><th>#</th><th>日付</th><th>開始</th><th>終了</th><th>読書</th><th>勉強</th><th>執筆</th><th>停止(分)</th><th>合計</th></tr>';
+    if(!logs.length){ tbody.innerHTML='<tr><td colspan="9" class="td-empty">記録なし</td></tr>'; return; }
+    tbody.innerHTML=logs.map((e,i)=>{
+      const a=e.activities||{読書:0,勉強:0,執筆:0};
+      return `<tr><td>${i+1}</td><td>${e.date}</td><td>${e.start}</td><td>${e.end}</td>
+        <td>${fmt(a.読書)}</td><td>${fmt(a.勉強)}</td><td>${fmt(a.執筆)}</td>
+        <td>${e.pauseMin??0}</td><td>${fmt(e.workSec)}</td></tr>`;
+    }).join('');
+  } else {
+    thead.innerHTML='<tr><th>#</th><th>日付</th><th>開始</th><th>終了</th><th>休憩(分)</th><th>停止(分)</th><th>実労働時間</th></tr>';
+    if(!logs.length){ tbody.innerHTML='<tr><td colspan="7" class="td-empty">記録なし</td></tr>'; return; }
+    tbody.innerHTML=logs.map((e,i)=>`<tr>
+      <td>${i+1}</td><td>${e.date}</td><td>${e.start}</td><td>${e.end}</td>
+      <td>${e.breakMin}</td><td>${e.pauseMin??0}</td><td>${fmt(e.workSec)}</td>
+    </tr>`).join('');
+  }
+}
+
+// ═══════════════════════════════════════
+// EXPORT CSV
+// ═══════════════════════════════════════
+function exportCSV(){
+  const logs=currentLogs();
+  if(!logs.length){ alert('出力するデータがありません'); return; }
+  let head, rows;
+  if(mode==='kushi'){
+    head=['No.','日付','開始時刻','終了時刻','読書','勉強','執筆','一時停止(分)','合計時間'];
+    rows=logs.map((e,i)=>{
+      const a=e.activities||{読書:0,勉強:0,執筆:0};
+      return [i+1,e.date,e.start,e.end,fmt(a.読書),fmt(a.勉強),fmt(a.執筆),e.pauseMin??0,fmt(e.workSec)];
+    });
+  } else {
+    head=['No.','日付','開始時刻','終了時刻','休憩時間(分)','一時停止(分)','実労働時間'];
+    rows=logs.map((e,i)=>[i+1,e.date,e.start,e.end,e.breakMin,e.pauseMin??0,fmt(e.workSec)]);
+  }
+  const csv='\uFEFF'+[head,...rows].map(r=>r.join(',')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`work_log_${mode}_${dateStr(jst()).replace(/\//g,'')}.csv`;
+  a.click();
+}
+
+// ═══════════════════════════════════════
+// MODAL
+// ═══════════════════════════════════════
+function openModal(){
+  document.getElementById('pw').value=''; document.getElementById('pw-err').textContent='';
+  document.getElementById('overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('pw').focus(),80);
+}
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); pwCallback=null; }
+function checkPw(){
+  if(document.getElementById('pw').value==='0000'){ closeModal(); if(pwCallback) pwCallback(); }
+  else{ document.getElementById('pw-err').textContent='パスワードが違います'; document.getElementById('pw').value=''; document.getElementById('pw').focus(); }
+}
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+updateModeUI(); sUpdateButtons(); kUpdateButtons();
+renderLog();
+const initLogs=currentLogs();
+if(initLogs.length) renderLatest(initLogs[0]);
+tick();
+</script>
+</body>
+</html>
